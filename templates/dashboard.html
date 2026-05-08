@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Car Financing · Portfolio Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+/* ── Reset & Tokens ──────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --navy:   #0B1829;
+  --navy2:  #112036;
+  --navy3:  #1B3354;
+  --blue:   #2563A8;
+  --blue2:  #3B82C4;
+  --teal:   #0F6E56;
+  --teal2:  #1DA882;
+  --amber:  #B45309;
+  --amber2: #F59E0B;
+  --red:    #991B1B;
+  --red2:   #EF4444;
+  --green:  #166534;
+  --green2: #22C55E;
+  --slate:  #94A3B8;
+  --line:   rgba(148,163,184,0.12);
+  --card:   rgba(255,255,255,0.035);
+  --card2:  rgba(255,255,255,0.06);
+  --font-head: 'Syne', sans-serif;
+  --font-body: 'DM Sans', sans-serif;
+  --font-mono: 'DM Mono', monospace;
+}
+
+html { font-size: 14px; scroll-behavior: smooth; }
+
+body {
+  background: var(--navy);
+  color: #E2E8F0;
+  font-family: var(--font-body);
+  font-weight: 300;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── Background grid texture ─────────────────────────────────────────── */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0;
+  background-image:
+    linear-gradient(rgba(37,99,168,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(37,99,168,0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+}
+
+/* ── Layout ──────────────────────────────────────────────────────────── */
+.shell {
+  position: relative; z-index: 1;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 2rem 4rem;
+}
+
+/* ── Header ──────────────────────────────────────────────────────────── */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 1.75rem 0 1.5rem;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 2rem;
+}
+.topbar-left { display: flex; align-items: baseline; gap: 1rem; }
+.topbar-logo {
+  font-family: var(--font-head);
+  font-size: 1.05rem; font-weight: 800;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--blue2);
+}
+.topbar-title {
+  font-family: var(--font-head);
+  font-size: 1.5rem; font-weight: 700;
+  color: #F1F5F9;
+  letter-spacing: -0.01em;
+}
+.topbar-sub { font-size: 0.8rem; color: var(--slate); margin-top: 2px; font-weight: 300; }
+.topbar-right { display: flex; align-items: center; gap: 1rem; }
+
+.report-badge {
+  display: flex; align-items: center; gap: 6px;
+  font-family: var(--font-mono); font-size: 0.75rem;
+  color: var(--slate);
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 6px; padding: 5px 12px;
+}
+.report-badge .dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--teal2);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+/* ── Section labels ──────────────────────────────────────────────────── */
+.section-label {
+  font-family: var(--font-head);
+  font-size: 0.65rem; font-weight: 700;
+  letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--blue2); margin: 2rem 0 0.9rem;
+  display: flex; align-items: center; gap: 10px;
+}
+.section-label::after {
+  content: ''; flex: 1;
+  height: 1px; background: var(--line);
+}
+
+/* ── Alert bar ───────────────────────────────────────────────────────── */
+.alert-bar {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  margin-bottom: 1.5rem;
+}
+.alert-pill {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 0.72rem; padding: 5px 10px;
+  border-radius: 6px; font-weight: 400;
+  border: 1px solid;
+  font-family: var(--font-body);
+}
+.alert-pill.critical { background: rgba(153,27,27,0.18); border-color: rgba(239,68,68,0.3); color: #FCA5A5; }
+.alert-pill.warning  { background: rgba(180,83,9,0.15);  border-color: rgba(245,158,11,0.3); color: #FCD34D; }
+.alert-pill.info     { background: rgba(37,99,168,0.15); border-color: rgba(59,130,196,0.3); color: #93C5FD; }
+.alert-pill .ico { font-size: 0.8rem; }
+
+/* ── KPI grid ────────────────────────────────────────────────────────── */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+}
+.kpi-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 1rem 1.1rem;
+  position: relative; overflow: hidden;
+  transition: border-color 0.2s, transform 0.2s;
+  cursor: default;
+}
+.kpi-card:hover { border-color: rgba(59,130,196,0.35); transform: translateY(-1px); }
+.kpi-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+}
+.kpi-card.danger::before  { background: var(--red2); }
+.kpi-card.warning::before { background: var(--amber2); }
+.kpi-card.success::before { background: var(--teal2); }
+.kpi-card.neutral::before { background: var(--blue2); }
+
+.kpi-label {
+  font-size: 0.7rem; color: var(--slate); margin-bottom: 6px;
+  text-transform: uppercase; letter-spacing: 0.06em; font-weight: 400;
+}
+.kpi-value {
+  font-family: var(--font-head);
+  font-size: 1.7rem; font-weight: 700; line-height: 1;
+  margin-bottom: 5px;
+}
+.kpi-value.danger  { color: #FCA5A5; }
+.kpi-value.warning { color: #FCD34D; }
+.kpi-value.success { color: #6EE7B7; }
+.kpi-value.neutral { color: #BAE6FD; }
+
+.kpi-delta {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  display: flex; align-items: center; gap: 4px;
+}
+.kpi-delta.bad  { color: #FCA5A5; }
+.kpi-delta.good { color: #6EE7B7; }
+.kpi-delta.flat { color: var(--slate); }
+
+/* ── Two-column chart grid ───────────────────────────────────────────── */
+.chart-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px; margin-top: 10px;
+}
+@media (max-width: 900px) { .chart-grid { grid-template-columns: 1fr; } }
+
+.chart-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 1.25rem 1.4rem;
+}
+.chart-card.full { grid-column: 1 / -1; }
+
+.chart-title {
+  font-family: var(--font-head);
+  font-size: 0.8rem; font-weight: 600;
+  color: #CBD5E1; margin-bottom: 12px;
+  text-transform: uppercase; letter-spacing: 0.06em;
+}
+.chart-wrap { position: relative; width: 100%; }
+
+/* ── Legend ──────────────────────────────────────────────────────────── */
+.legend {
+  display: flex; flex-wrap: wrap; gap: 14px;
+  margin-bottom: 10px;
+}
+.leg { display: flex; align-items: center; gap: 5px; font-size: 0.7rem; color: var(--slate); }
+.leg-sq { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+.leg-line { width: 18px; height: 2px; flex-shrink: 0; }
+.leg-dashed { background: repeating-linear-gradient(90deg, currentColor 0, currentColor 4px, transparent 4px, transparent 8px); height: 2px; width: 18px; }
+
+/* ── DPD Bucket Table ────────────────────────────────────────────────── */
+.dpd-table-wrap { overflow-x: auto; }
+table.dpd {
+  width: 100%; border-collapse: collapse;
+  font-size: 0.78rem;
+}
+table.dpd thead th {
+  font-family: var(--font-head); font-size: 0.62rem; font-weight: 600;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--slate); text-align: right;
+  padding: 8px 10px; border-bottom: 1px solid var(--line);
+}
+table.dpd thead th:first-child { text-align: left; }
+table.dpd tbody td {
+  padding: 10px 10px; text-align: right;
+  border-bottom: 1px solid var(--line);
+  color: #CBD5E1; font-weight: 300;
+  font-family: var(--font-mono);
+}
+table.dpd tbody td:first-child {
+  text-align: left; font-family: var(--font-body);
+  font-weight: 500; color: #E2E8F0;
+}
+table.dpd tbody tr:last-child td { border-bottom: none; }
+table.dpd tbody tr:hover td { background: rgba(255,255,255,0.025); }
+
+.bar-cell { display: flex; flex-direction: column; align-items: flex-end; }
+.mini-bar-bg { width: 80px; height: 5px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden; margin-top: 3px; }
+.mini-bar-fill { height: 100%; border-radius: 3px; }
+
+.badge {
+  display: inline-block; font-size: 0.6rem; font-weight: 600;
+  padding: 2px 7px; border-radius: 4px; margin-left: 6px;
+  vertical-align: middle; font-family: var(--font-head);
+  letter-spacing: 0.04em; text-transform: uppercase;
+}
+.badge-red    { background: rgba(153,27,27,0.3);  color: #FCA5A5; }
+.badge-amber  { background: rgba(180,83,9,0.3);   color: #FCD34D; }
+
+/* ── Roll Rate Cards ─────────────────────────────────────────────────── */
+.roll-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px; margin: 4px 0 14px;
+}
+@media (max-width: 800px) { .roll-grid { grid-template-columns: repeat(3,1fr); } }
+
+.roll-card {
+  background: var(--card2);
+  border: 1px solid var(--line);
+  border-radius: 10px; padding: 10px 8px;
+  text-align: center;
+}
+.roll-from  { font-size: 0.62rem; color: var(--slate); margin-bottom: 4px; }
+.roll-rate  { font-family: var(--font-head); font-size: 1.3rem; font-weight: 700; line-height: 1; }
+.roll-label { font-size: 0.6rem; color: var(--slate); margin-top: 4px; font-family: var(--font-mono); }
+
+.cure-row {
+  display: flex; flex-wrap: wrap; gap: 18px;
+  font-size: 0.72rem; color: var(--slate);
+  padding: 8px 2px; border-top: 1px solid var(--line);
+}
+.cure-item strong { color: var(--teal2); font-family: var(--font-mono); }
+
+/* ── Loading skeleton ────────────────────────────────────────────────── */
+.skeleton {
+  background: linear-gradient(90deg, var(--card) 25%, var(--card2) 50%, var(--card) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+  border-radius: 6px; height: 1.2rem;
+}
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+/* ── Fade-in ─────────────────────────────────────────────────────────── */
+.fade-in { opacity: 0; transform: translateY(10px); transition: opacity 0.4s ease, transform 0.4s ease; }
+.fade-in.visible { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- ── Top Bar ─────────────────────────────────────────────────────── -->
+  <header class="topbar">
+    <div>
+      <div class="topbar-left">
+        <span class="topbar-logo">AutoRisk</span>
+        <span class="topbar-title">Portfolio Monitor</span>
+      </div>
+      <div class="topbar-sub">Car Financing · Collection Risk Dashboard</div>
+    </div>
+    <div class="topbar-right">
+      <div class="report-badge">
+        <span class="dot"></span>
+        <span id="report-date">Loading…</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Alerts ──────────────────────────────────────────────────────── -->
+  <div class="alert-bar" id="alert-bar"></div>
+
+  <!-- ── KPI Cards ───────────────────────────────────────────────────── -->
+  <div class="section-label">Portfolio health indicators</div>
+  <div class="kpi-grid" id="kpi-grid">
+    <!-- Populated by JS -->
+    <div class="kpi-card neutral"><div class="skeleton"></div></div>
+    <div class="kpi-card neutral"><div class="skeleton"></div></div>
+    <div class="kpi-card neutral"><div class="skeleton"></div></div>
+    <div class="kpi-card neutral"><div class="skeleton"></div></div>
+    <div class="kpi-card neutral"><div class="skeleton"></div></div>
+    <div class="kpi-card neutral"><div class="skeleton"></div></div>
+    <div class="kpi-card neutral"><div class="skeleton"></div></div>
+    <div class="kpi-card neutral"><div class="skeleton"></div></div>
+  </div>
+
+  <!-- ── DPD Bucket Table ─────────────────────────────────────────────── -->
+  <div class="section-label">DPD bucket distribution</div>
+  <div class="chart-card full fade-in" id="bucket-card">
+    <div class="chart-title">Days past due breakdown — balance &amp; account count</div>
+    <div class="dpd-table-wrap">
+      <table class="dpd" id="dpd-table">
+        <thead>
+          <tr>
+            <th>Bucket</th>
+            <th>Accounts</th>
+            <th>% of portfolio</th>
+            <th>Balance ($M)</th>
+            <th>Avg balance</th>
+            <th>Share</th>
+          </tr>
+        </thead>
+        <tbody id="dpd-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── Roll Rates ───────────────────────────────────────────────────── -->
+  <div class="section-label">Roll rate analysis — bucket migration MoM</div>
+  <div class="chart-card full fade-in" id="roll-card">
+    <div class="chart-title">% of accounts that rolled forward into next DPD bucket</div>
+    <div class="roll-grid" id="roll-grid"></div>
+    <div class="cure-row" id="cure-row"></div>
+  </div>
+
+  <!-- ── Trend Charts ─────────────────────────────────────────────────── -->
+  <div class="section-label">6-month trend analysis</div>
+  <div class="chart-grid">
+    <div class="chart-card fade-in">
+      <div class="chart-title">Delinquency rate trend</div>
+      <div class="legend">
+        <div class="leg"><div class="leg-sq" style="background:#EF4444;"></div> DPD 30+ rate</div>
+        <div class="leg"><div class="leg-dashed" style="color:#60A5FA;"></div> NPL ratio (DPD 90+)</div>
+      </div>
+      <div class="chart-wrap" style="height:200px;">
+        <canvas id="delinqChart" role="img" aria-label="6-month delinquency rate trend"></canvas>
+      </div>
+    </div>
+    <div class="chart-card fade-in">
+      <div class="chart-title">Collection &amp; recovery rate</div>
+      <div class="legend">
+        <div class="leg"><div class="leg-sq" style="background:#34D399;"></div> Collection rate</div>
+        <div class="leg"><div class="leg-dashed" style="color:#A78BFA;"></div> Recovery rate</div>
+      </div>
+      <div class="chart-wrap" style="height:200px;">
+        <canvas id="collChart" role="img" aria-label="6-month collection and recovery rate trend"></canvas>
+      </div>
+    </div>
+    <div class="chart-card fade-in">
+      <div class="chart-title">Early warning — flow rate &amp; PTP kept rate</div>
+      <div class="legend">
+        <div class="leg"><div class="leg-sq" style="background:#FB923C;"></div> DPD 1–29 flow rate</div>
+        <div class="leg"><div class="leg-dashed" style="color:#F9A8D4;"></div> PTP kept rate (right axis)</div>
+      </div>
+      <div class="chart-wrap" style="height:200px;">
+        <canvas id="ewChart" role="img" aria-label="Flow rate and PTP kept rate trend"></canvas>
+      </div>
+    </div>
+    <div class="chart-card fade-in">
+      <div class="chart-title">Vintage NPL — at 12 months on book</div>
+      <div class="legend">
+        <div class="leg"><div class="leg-sq" style="background:#2563A8;"></div> Below threshold</div>
+        <div class="leg"><div class="leg-sq" style="background:#EF4444;"></div> Above 4.5% threshold</div>
+      </div>
+      <div class="chart-wrap" style="height:200px;">
+        <canvas id="vintageChart" role="img" aria-label="Vintage NPL ratio by origination quarter"></canvas>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /.shell -->
+
+<script>
+// ── Chart.js global defaults ──────────────────────────────────────────────
+Chart.defaults.color = '#94A3B8';
+Chart.defaults.font.family = "'DM Mono', monospace";
+Chart.defaults.font.size = 11;
+
+const GRID_COLOR  = 'rgba(148,163,184,0.08)';
+const TICK_COLOR  = '#64748B';
+
+function lineDataset(label, data, color, dashed=false) {
+  return {
+    label, data,
+    borderColor: color,
+    backgroundColor: color + '18',
+    borderWidth: 2,
+    borderDash: dashed ? [5,4] : [],
+    tension: 0.4,
+    fill: !dashed,
+    pointRadius: 3,
+    pointBackgroundColor: color,
+  };
+}
+
+function makeLineOpts(yMin, yMax, suffix='%', yRight=false) {
+  return {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: {
+      backgroundColor: '#112036', borderColor: 'rgba(148,163,184,0.2)',
+      borderWidth: 1, titleFont: { family: "'DM Mono'", size: 11 },
+      bodyFont:  { family: "'DM Mono'", size: 11 },
+      callbacks: { label: ctx => ' ' + ctx.dataset.label + ': ' + ctx.parsed.y.toFixed(1) + suffix }
+    }},
+    scales: {
+      x: { grid: { color: GRID_COLOR }, ticks: { color: TICK_COLOR } },
+      y: {
+        min: yMin, max: yMax,
+        grid: { color: GRID_COLOR }, ticks: { color: TICK_COLOR, callback: v => v + suffix },
+        position: 'left',
+      },
+    },
+  };
+}
+
+// ── Fetch and render ──────────────────────────────────────────────────────
+async function loadDashboard() {
+  let data;
+  try {
+    const res = await fetch('/api/summary');
+    const json = await res.json();
+    data = json;
+  } catch(e) {
+    console.error('API error:', e);
+    return;
+  }
+
+  // Report date
+  document.getElementById('report-date').textContent =
+    'Report date: ' + data.report_date;
+
+  // Alerts
+  renderAlerts(data.alerts);
+
+  // KPIs
+  renderKPIs(data.kpis);
+
+  // DPD table
+  renderDPDTable(data.dpd_buckets);
+
+  // Roll rates
+  renderRollRates(data.roll_rates, data.cure_rates);
+
+  // Charts
+  renderTrendCharts(data.trend);
+  renderVintageChart(data.vintage);
+
+  // Fade in cards
+  document.querySelectorAll('.fade-in').forEach((el, i) => {
+    setTimeout(() => el.classList.add('visible'), 100 + i * 80);
+  });
+}
+
+// ── Alerts ────────────────────────────────────────────────────────────────
+function renderAlerts(alerts) {
+  const icons = { critical: '⬤', warning: '▲', info: '●' };
+  const bar = document.getElementById('alert-bar');
+  bar.innerHTML = alerts.map(a =>
+    `<div class="alert-pill ${a.level}">
+       <span class="ico">${icons[a.level]||'•'}</span>${a.msg}
+     </div>`
+  ).join('');
+}
+
+// ── KPI Cards ─────────────────────────────────────────────────────────────
+function renderKPIs(k) {
+  const cards = [
+    { label: 'NPL ratio',            value: k.npl_ratio + '%',       cls: 'danger',  delta: '▲ +0.31pp MoM',  dCls: 'bad'  },
+    { label: 'Delinquency rate (1+)', value: k.delinq_rate + '%',    cls: 'warning', delta: '▲ +0.60pp MoM',  dCls: 'bad'  },
+    { label: 'Collection rate',      value: k.collection_rate + '%', cls: 'neutral', delta: '▼ −1.2pp MoM',   dCls: 'good' },
+    { label: 'Cure rate (30→Current)',value: k.cure_rate + '%',      cls: 'success', delta: '▲ +2.1pp MoM',   dCls: 'good' },
+    { label: 'Balance at risk',      value: '$' + k.balance_at_risk + 'M', cls:'warning', delta:'▲ +$3.1M MoM', dCls:'bad' },
+    { label: 'Net charge-off rate',  value: k.nco_rate + '%',        cls: 'neutral', delta: '→ flat MoM',     dCls: 'flat' },
+    { label: 'Coverage ratio',       value: k.coverage_ratio + '%',  cls: 'success', delta: '▼ −4pp MoM',     dCls: 'good' },
+    { label: 'Recovery rate',        value: k.recovery_rate + '%',   cls: 'success', delta: '▲ +1.8pp MoM',   dCls: 'good' },
+  ];
+  document.getElementById('kpi-grid').innerHTML = cards.map(c => `
+    <div class="kpi-card ${c.cls} fade-in visible">
+      <div class="kpi-label">${c.label}</div>
+      <div class="kpi-value ${c.cls}">${c.value}</div>
+      <div class="kpi-delta ${c.dCls}">${c.delta}</div>
+    </div>`
+  ).join('');
+}
+
+// ── DPD Table ─────────────────────────────────────────────────────────────
+const BAR_COLORS = ['#22C55E','#F59E0B','#EF4444','#EC4899','#9333EA','#7F1D1D'];
+function renderDPDTable(buckets) {
+  const tbody = document.getElementById('dpd-tbody');
+  tbody.innerHTML = buckets.map((b, i) => {
+    const flagHtml = b.flag === 'rising'    ? '<span class="badge badge-red">Rising</span>'
+                   : b.flag === 'watch'     ? '<span class="badge badge-amber">Watch</span>'
+                   : b.flag === 'high-risk' ? '<span class="badge badge-red">High risk</span>'
+                   : '';
+    const fillW = Math.max(1, Math.round(b.pct));
+    return `<tr>
+      <td>${b.bucket}${flagHtml}</td>
+      <td>${b.accounts.toLocaleString()}</td>
+      <td>${b.pct.toFixed(1)}%</td>
+      <td>$${b.balance_m.toFixed(1)}</td>
+      <td>$${Number(b.avg_bal).toLocaleString()}</td>
+      <td>
+        <div class="bar-cell">
+          <span style="font-family:var(--font-mono);font-size:0.7rem;">${b.pct.toFixed(1)}%</span>
+          <div class="mini-bar-bg">
+            <div class="mini-bar-fill" style="width:${Math.min(fillW*1.1,100)}%;background:${BAR_COLORS[i]};"></div>
+          </div>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Roll Rates ────────────────────────────────────────────────────────────
+const ROLL_COLORS = ['#F59E0B','#FB923C','#EF4444','#EC4899','#7F1D1D'];
+function renderRollRates(rolls, cures) {
+  document.getElementById('roll-grid').innerHTML = rolls.map((r,i) => `
+    <div class="roll-card">
+      <div class="roll-from">${r.from} → ${r.to}</div>
+      <div class="roll-rate" style="color:${ROLL_COLORS[i]};">${r.rate.toFixed(1)}%</div>
+      <div class="roll-label">${r.label}</div>
+    </div>`
+  ).join('');
+  document.getElementById('cure-row').innerHTML =
+    '<span style="color:#94A3B8;font-size:0.7rem;font-weight:500;">Cure rates →</span>' +
+    cures.map(c =>
+      `<div class="cure-item">${c.bucket}: <strong>${c.cure_rate}%</strong></div>`
+    ).join('');
+}
+
+// ── Trend Charts ──────────────────────────────────────────────────────────
+function renderTrendCharts(t) {
+  // Delinquency
+  new Chart(document.getElementById('delinqChart'), {
+    type: 'line',
+    data: { labels: t.months, datasets: [
+      lineDataset('DPD 30+ rate',  t.delinq_rate, '#EF4444'),
+      lineDataset('NPL ratio',     t.npl_ratio,   '#60A5FA', true),
+    ]},
+    options: makeLineOpts(2, 9),
+  });
+
+  // Collection & Recovery
+  new Chart(document.getElementById('collChart'), {
+    type: 'line',
+    data: { labels: t.months, datasets: [
+      lineDataset('Collection rate', t.collection_rate, '#34D399'),
+      lineDataset('Recovery rate',   t.recovery_rate,   '#A78BFA', true),
+    ]},
+    options: makeLineOpts(35, 78),
+  });
+
+  // Early Warning — dual axis
+  new Chart(document.getElementById('ewChart'), {
+    type: 'line',
+    data: { labels: t.months, datasets: [
+      { ...lineDataset('Flow rate', t.flow_rate, '#FB923C'), yAxisID: 'y' },
+      { ...lineDataset('PTP kept rate', t.ptp_kept, '#F9A8D4', true), yAxisID: 'y2' },
+    ]},
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        backgroundColor: '#112036', borderColor: 'rgba(148,163,184,0.2)', borderWidth: 1,
+        callbacks: { label: ctx => ' ' + ctx.dataset.label + ': ' + ctx.parsed.y.toFixed(1) + '%' }
+      }},
+      scales: {
+        x:  { grid: { color: GRID_COLOR }, ticks: { color: TICK_COLOR } },
+        y:  { min: 0, max: 6, position: 'left',  grid: { color: GRID_COLOR }, ticks: { color: TICK_COLOR, callback: v => v+'%' } },
+        y2: { min: 55, max: 72, position: 'right', grid: { display: false }, ticks: { color: TICK_COLOR, callback: v => v+'%' } },
+      },
+    },
+  });
+}
+
+// ── Vintage Chart ─────────────────────────────────────────────────────────
+function renderVintageChart(v) {
+  new Chart(document.getElementById('vintageChart'), {
+    type: 'bar',
+    data: {
+      labels: v.quarters,
+      datasets: [
+        {
+          label: 'NPL at 12M',
+          data: v.npl_pct,
+          backgroundColor: v.colors,
+          borderRadius: 5, barThickness: 32,
+        },
+        {
+          label: 'Threshold',
+          data: Array(v.quarters.length).fill(v.threshold),
+          type: 'line',
+          borderColor: '#EF4444',
+          borderDash: [6,4],
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: false,
+        },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        backgroundColor: '#112036', borderColor: 'rgba(148,163,184,0.2)', borderWidth: 1,
+        callbacks: { label: ctx => ' NPL: ' + ctx.parsed.y.toFixed(1) + '%' }
+      }},
+      scales: {
+        x: { grid: { display: false }, ticks: { color: TICK_COLOR } },
+        y: { min: 0, max: 7, grid: { color: GRID_COLOR }, ticks: { color: TICK_COLOR, callback: v => v+'%' } },
+      },
+    },
+  });
+}
+
+// ── Bootstrap ─────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', loadDashboard);
+</script>
+</body>
+</html>
