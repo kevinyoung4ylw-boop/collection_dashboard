@@ -1,4 +1,4 @@
-# Car Financing Portfolio Monitor — Flask App
+# Portfolio Monitor — Flask App
 
 ## Project Structure
 
